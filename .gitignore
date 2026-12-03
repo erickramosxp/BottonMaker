@@ -1,10 +1,17 @@
-# Build artifacts (PyInstaller e Inno Setup)
+# Build artifacts (PyInstaller, Inno Setup e Android Gradle)
 build/
 dist/
 release/
 *.spec
 *.exe
+*.apk
 *.zip
+
+# Android Gradle build & local SDK path
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
 
 # Arquivos gerados pelo uso local
 *.pdf

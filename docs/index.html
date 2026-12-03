@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BottonMaker">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>BottonMaker Studio — Folha A4 para Bottons</title>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+
+    /* Toolbar */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
+    .brand span { color: #818cf8; }
+
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .param-group { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--text-muted); background: #0f172a; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); }
+    .param-group input[type="number"] { width: 48px; background: transparent; border: none; color: #fff; font-weight: bold; text-align: center; font-size: 0.9rem; }
+    .param-group input[type="color"] { width: 26px; height: 26px; border: none; border-radius: 4px; cursor: pointer; background: transparent; }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-success { background: #10b981; color: #fff; }
+    .btn-success:hover { background: #059669; }
+    .btn-accent { background: #0284c7; color: #fff; }
+    .btn-accent:hover { background: #0369a1; }
+
+    /* Workspace */
+    main {
+      flex: 1;
+      padding: 18px 12px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .status-bar {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      background: var(--panel);
+      padding: 8px 18px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      text-align: center;
+      max-width: 96vw;
+    }
+    .status-bar strong { color: #fff; }
+
+    #pagesContainer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      width: 100%;
+    }
+
+    /* Responsive A4 Scale Wrapper */
+    .sheet-scale-box {
+      position: relative;
+      width: 794px;
+      height: 1123px;
+      flex-shrink: 0;
+    }
+    .sheet-wrapper {
+      position: relative;
+      background: #ffffff;
+      width: 794px;  /* Proporção exata A4 96 DPI preview */
+      height: 1123px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      border-radius: 4px;
+      overflow: hidden;
+      transform-origin: top left;
+    }
+    .sheet-grid {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+    }
+
+    /* Individual Button Circle */
+    .button-slot {
+      position: absolute;
+      border-radius: 50%;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .button-slot:hover {
+      transform: scale(1.04);
+      z-index: 10;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+    }
+    .button-slot .outer-border {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      border-radius: 50%;
+      background: #919191;
+      border: 1px solid rgba(0,0,0,0.25);
+    }
+    .button-slot .inner-circle {
+      position: absolute;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #fff;
+    }
+    .button-slot .inner-circle img {
+      position: absolute;
+      pointer-events: none;
+      transform-origin: center center;
+    }
+    .button-slot .guide-line {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.8);
+      pointer-events: none;
+    }
+    .button-slot .guide-line.dark {
+      border-color: rgba(15, 23, 42, 0.85);
+    }
+    .button-slot .badge-index {
+      position: absolute;
+      top: -4px; left: -4px;
+      background: rgba(0,0,0,0.75);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      pointer-events: none;
+    }
+    .button-slot .btn-delete-quick {
+      position: absolute;
+      top: -6px; right: -6px;
+      width: 24px; height: 24px;
+      background: #ef4444;
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: bold;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.6);
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      z-index: 25;
+      border: 2px solid #fff;
+    }
+    .button-slot:hover .btn-delete-quick {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .button-slot .btn-delete-quick:hover {
+      background: #dc2626;
+      transform: scale(1.15);
+    }
+
+    /* Em telas de toque (tablets/celulares), o X fica visível para tocar direto */
+    @media (hover: none), (pointer: coarse) {
+      .button-slot .btn-delete-quick {
+        opacity: 0.92;
+        transform: scale(1);
+        width: 28px;
+        height: 28px;
+        font-size: 16px;
+      }
+      .button-slot:hover {
+        transform: none;
+      }
+    }
+
+    /* Modal de Ajuste Interativo */
+    .modal-backdrop {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0,0,0,0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 12px;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 500px;
+      max-height: 94vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+    .modal h3 { font-size: 1.15rem; }
+    .crop-viewport {
+      width: min(320px, 76vw);
+      height: min(320px, 76vw);
+      position: relative;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #919191;
+      border: 2px solid #64748b;
+      cursor: grab;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+    .crop-viewport:active { cursor: grabbing; }
+    .crop-viewport img {
+      position: absolute;
+      user-select: none;
+      pointer-events: none;
+      transform-origin: 0 0;
+    }
+    .crop-viewport .guide-25mm {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: calc(100% * (25 / 35));
+      height: calc(100% * (25 / 35));
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.18);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .crop-viewport .guide-25mm.dark {
+      border-color: rgba(15, 23, 42, 0.95);
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.28);
+    }
+    .crop-controls {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0f172a;
+      padding: 12px 14px;
+      border-radius: 10px;
+    }
+    .slider-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.85rem; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--primary); height: 24px; }
+    .modal-actions { display: flex; gap: 10px; width: 100%; justify-content: flex-end; }
+
+    @media (max-width: 720px) {
+      header { padding: 10px 12px; gap: 8px; }
+      .brand { font-size: 1rem; }
+      .controls { gap: 6px; }
+      .btn { padding: 8px 11px; font-size: 0.82rem; }
+      .param-group { padding: 5px 8px; font-size: 0.8rem; }
+      .param-group input[type="number"] { width: 42px; }
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      header, .status-bar, .modal-backdrop, .btn-delete-quick, .badge-index, .guide-line {
+        display: none !important;
+      }
+      main, #pagesContainer {
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 0 !important;
+      }
+      .sheet-scale-box {
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+        page-break-after: always;
+        page-break-inside: avoid;
+      }
+      .sheet-wrapper {
+        box-shadow: none !important;
+        margin: 0 !important;
+        transform: none !important;
+        width: 210mm !important;
+        height: 297mm !important;
+      }
+    }
+  </style>
+  <script src="jspdf.umd.min.js"></script>
+  <script>
+    if (!window.jspdf) {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      🔘 <span>BottonMaker</span> Studio
+    </div>
+
+    <div class="controls">
+      <div class="param-group">
+        <label>Corte:</label>
+        <input type="number" id="diamCorte" value="35" min="20" max="65" step="0.5"> mm
+      </div>
+      <div class="param-group">
+        <label>Arte:</label>
+        <input type="number" id="diamArte" value="25" min="15" max="60" step="0.5"> mm
+      </div>
+      <div class="param-group">
+        <label>Dobra:</label>
+        <input type="color" id="corDobra" value="#919191">
+      </div>
+
+      <button class="btn btn-secondary" id="btnToggleGuia" onclick="alternarLinhaGuia()" title="Alterna a cor da linha guia do círculo entre clara e escura (não aparece na impressão)">
+        ⚪ Linha: Clara
+      </button>
+
+      <input type="file" id="fileInput" multiple accept="image/*" style="display: none;">
+      <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()" title="Escolha novas fotos da galeria ou computador">
+        📁 Adicionar Fotos
+      </button>
+
+      <button class="btn btn-secondary" id="btnCarregarPastas" onclick="carregarImagensExistentes()" title="Importa as imagens salvas na pasta 'recortes' ou exemplos">
+        📥 Carregar Exemplos
+      </button>
+
+      <button class="btn btn-secondary" style="color: #fca5a5;" onclick="limparTudo()" title="Remove todas as imagens da folha">
+        🗑️ Limpar
+      </button>
+
+      <button class="btn btn-secondary" onclick="abrirModalAjuda()" title="Guia e explicação de cada função">
+        ❓ Ajuda
+      </button>
+
+      <button class="btn btn-accent" id="btnInstalarPWA" style="display: none;" onclick="instalarPWA()" title="Instalar BottonMaker como aplicativo neste aparelho">
+        📲 Instalar App
+      </button>
+
+      <button class="btn btn-primary" id="btnImprimir" onclick="imprimirDireto()" title="Abre o diálogo de impressão (PC ou impressora Wi-Fi no Android)">
+        🖨️ Imprimir
+      </button>
+
+      <button class="btn btn-accent" id="btnCompartilhar" style="display: none;" onclick="compartilharPDF()" title="Enviar o PDF (300 DPI) pelo WhatsApp, Drive ou app da impressora">
+        📤 Compartilhar
+      </button>
+
+      <button class="btn btn-success" id="btnExportarPDF" onclick="exportarPDF300DPI()" title="Gera o arquivo PDF em 300 DPI para salvar">
+        📥 Salvar PDF
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-bar" id="statusBar">
+      Folha A4 em branco pronta para receber imagens.
+    </div>
+
+    <div id="pagesContainer">
+      <div class="sheet-scale-box"><div class="sheet-wrapper"></div></div>
+    </div>
+  </main>
+
+  <!-- Modal de Enquadramento da Imagem -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3>Ajustar Enquadramento</h3>
+      <p style="font-size: 0.84rem; color: var(--text-muted); text-align: center;">
+        Arraste com o dedo ou mouse para centralizar e use o Zoom (ou pinça com 2 dedos).<br>
+        <strong style="color: #fff;">A linha pontilhada mostra exatamente o que fica na frente do botton!</strong>
+      </p>
+
+      <div class="crop-viewport" id="cropViewport">
+        <img id="modalImg" src="" alt="preview">
+        <div class="guide-25mm" id="modalGuide"></div>
+      </div>
+
+      <div class="crop-controls">
+        <div class="slider-row">
+          <span>Zoom:</span>
+          <input type="range" id="zoomSlider" min="0.5" max="3.0" step="0.02" value="1.0">
+          <span id="zoomVal">100%</span>
+        </div>
+        <div class="slider-row">
+          <span>Linha Guia:</span>
+          <button class="btn btn-secondary" id="btnToggleGuiaModal" style="font-size: 0.82rem; padding: 6px 12px; flex: 1; justify-content: center;" onclick="alternarLinhaGuia()" title="Alterna entre linha clara e escura (não sai na impressão)">
+            ⚪ Clara (trocar para Escura)
+          </button>
+        </div>
+        <div class="slider-row">
+          <button class="btn btn-secondary" style="font-size: 0.82rem; padding: 6px 12px;" onclick="duplicarBottonAtual()">
+            ➕ Duplicar
+          </button>
+          <button class="btn btn-secondary" style="font-size: 0.82rem; padding: 6px 12px; color: #f87171;" onclick="excluirBottonAtual()">
+            🗑️ Excluir
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="fecharModal()">Concluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Ajuda / Guia de Uso -->
+  <div class="modal-backdrop" id="modalAjuda">
+    <div class="modal" style="max-width: 620px; align-items: stretch;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+        <h3 style="font-size: 1.2rem;">❓ Guia de Uso do BottonMaker</h3>
+        <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 1.1rem; line-height: 1;" onclick="fecharModalAjuda()">&times;</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px; font-size: 0.88rem; line-height: 1.5; color: #cbd5e1; margin-top: 8px;">
+        <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #818cf8;">📏 Medidas do Botton:</strong>
+          <ul style="margin-left: 18px; margin-top: 6px;">
+            <li><strong>Corte (mm):</strong> Tamanho total do círculo para recortar (padrão: 35 mm).</li>
+            <li><strong>Arte (mm):</strong> Área visível que fica na frente do botton (padrão: 25 mm).</li>
+            <li><strong>Dobra:</strong> Cor do anel externo que dobra para trás da concha de metal.</li>
+          </ul>
+        </div>
+
+        <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #38bdf8;">👆 Como Ajustar a Imagem:</strong>
+          <ul style="margin-left: 18px; margin-top: 6px;">
+            <li><strong>Toque/clique no botton:</strong> Abre o ajuste em tamanho grande.</li>
+            <li><strong>Mover e Zoom:</strong> Arraste com 1 dedo/mouse e use a barra de zoom ou pinça com 2 dedos no tablet.</li>
+            <li><strong>Linha Guia (Clara / Escura):</strong> Troque a cor do círculo pontilhado para enxergar bem em imagens com fundo branco *(não sai na impressão)*.</li>
+          </ul>
+        </div>
+
+        <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #4ade80;">⚡ Botões Principais:</strong>
+          <ul style="margin-left: 18px; margin-top: 6px;">
+            <li><strong>📁 Adicionar Fotos:</strong> Seleciona uma ou várias fotos da galeria ou do computador.</li>
+            <li><strong>✕ Vermelho:</strong> Remove o botton direto da folha.</li>
+            <li><strong>🖨️ Imprimir:</strong> Envia direto para sua impressora (no Windows ou Wi-Fi no Android).</li>
+            <li><strong>📤 Compartilhar / 📥 Salvar PDF:</strong> Salva o PDF em 300 DPI ou envia por WhatsApp/Drive.</li>
+          </ul>
+        </div>
+
+        <div style="background: #1e1b4b; padding: 10px 14px; border-radius: 8px; border: 1px solid #4338ca; color: #c7d2fe; font-size: 0.84rem;">
+          💡 <strong>Dica de Impressão:</strong> Na janela da impressora, selecione sempre <strong>"Tamanho Real"</strong> ou <strong>"Escala: 100%"</strong> para que os 35 mm saiam exatos no papel!
+        </div>
+      </div>
+
+      <div class="modal-actions" style="margin-top: 8px;">
+        <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="fecharModalAjuda()">Entendi, fechar guia</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Estado global da aplicação
+    const state = {
+      diamCorteMM: 35.0,
+      diamArteMM: 25.0,
+      corDobra: '#919191',
+      linhaGuia: 'clara', // 'clara' | 'escura'
+      bottons: [], // Array de objetos { id, src, panX, panY, zoom, imgElement }
+      editandoIndex: null
+    };
+
+    const PREVIEW_DPI = 96;
+    const MM_TO_PREVIEW_PX = PREVIEW_DPI / 25.4;
+    const A4_W = 794;
+    const A4_H = 1123;
+
+    // Elementos DOM
+    const fileInput = document.getElementById('fileInput');
+    const pagesContainer = document.getElementById('pagesContainer');
+    const statusBar = document.getElementById('statusBar');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalImg = document.getElementById('modalImg');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const zoomVal = document.getElementById('zoomVal');
+    const cropViewport = document.getElementById('cropViewport');
+    const modalGuide = document.getElementById('modalGuide');
+
+    const isAndroidApp = () => Boolean(window.AndroidBridge);
+    const isDesktopApp = () => Boolean(window.pywebview && window.pywebview.api);
+
+    // Mostrar botão Compartilhar no Android ou navegadores com Web Share API
+    function configurarBotoesPlataforma() {
+      const btnShare = document.getElementById('btnCompartilhar');
+      if (isAndroidApp() || (navigator.share && navigator.canShare)) {
+        btnShare.style.display = 'inline-flex';
+      }
+      if (isAndroidApp()) {
+        const btnPasta = document.getElementById('btnCarregarPastas');
+        btnPasta.innerHTML = '📥 Exemplos (5)';
+        btnPasta.title = 'Carrega 5 imagens de exemplo para testar';
+      }
+    }
+
+    // Suporte a botão Voltar no Android
+    window.handleAndroidBack = function() {
+      if (modalBackdrop.classList.contains('active')) {
+        fecharModal();
+        return true;
+      }
+      const ajuda = document.getElementById('modalAjuda');
+      if (ajuda.classList.contains('active')) {
+        fecharModalAjuda();
+        return true;
+      }
+      return false;
+    };
+
+    // Suporte a instalação do PWA
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btnInstalar = document.getElementById('btnInstalarPWA');
+      if (btnInstalar && !isAndroidApp() && !isDesktopApp()) {
+        btnInstalar.style.display = 'inline-flex';
+      }
+    });
+
+    async function instalarPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btnInstalarPWA').style.display = 'none';
+    }
+
+    // Inputs de configuração
+    document.getElementById('diamCorte').addEventListener('input', (e) => {
+      state.diamCorteMM = parseFloat(e.target.value) || 35.0;
+      atualizarGrade();
+    });
+    document.getElementById('diamArte').addEventListener('input', (e) => {
+      state.diamArteMM = parseFloat(e.target.value) || 25.0;
+      atualizarGrade();
+    });
+    document.getElementById('corDobra').addEventListener('input', (e) => {
+      state.corDobra = e.target.value;
+      atualizarGrade();
+    });
+
+    // Upload de arquivos (Galeria no Android / Seletor no PC)
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          adicionarBotton(event.target.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      fileInput.value = '';
+    });
+
+    function adicionarBotton(src) {
+      const img = new Image();
+      img.onload = () => {
+        state.bottons.push({
+          id: Date.now() + Math.random(),
+          src: src,
+          imgElement: img,
+          panX: 0,
+          panY: 0,
+          zoom: 1.0,
+          baseScale: 1.0
+        });
+        atualizarGrade();
+      };
+      img.src = src;
+    }
+
+    // Ajusta escala visual da folha A4 para caber perfeitamente em tablets e celulares
+    function ajustarEscalaFolhas() {
+      const availableW = Math.max(280, window.innerWidth - 24);
+      const scale = Math.min(1, availableW / A4_W);
+
+      document.querySelectorAll('.sheet-scale-box').forEach(box => {
+        const sheet = box.querySelector('.sheet-wrapper');
+        if (!sheet) return;
+        box.style.width = `${Math.round(A4_W * scale)}px`;
+        box.style.height = `${Math.round(A4_H * scale)}px`;
+        sheet.style.transform = scale < 1 ? `scale(${scale})` : 'none';
+      });
+    }
+    window.addEventListener('resize', ajustarEscalaFolhas);
+
+    // Consulta dinamicamente a pasta recortes (Desktop / Servidor / Android / PWA)
+    async function verificarPastaRecortes() {
+      const btn = document.getElementById('btnCarregarPastas');
+
+      // 1. Desktop nativo (pywebview)
+      if (isDesktopApp() && window.pywebview.api.get_images) {
+        try {
+          const data = await window.pywebview.api.get_images();
+          const total = data.total || 0;
+          btn.innerHTML = `📥 Importar da Pasta 'recortes' (${total})`;
+          btn.title = `Importa automaticamente as ${total} imagens encontradas na pasta 'recortes'`;
+          return data;
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // 2. Android nativo (AndroidBridge)
+      if (isAndroidApp() && window.AndroidBridge.getSampleImages) {
+        try {
+          const data = JSON.parse(window.AndroidBridge.getSampleImages());
+          const total = data.total || 0;
+          btn.innerHTML = `📥 Exemplos (${total})`;
+          return data;
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // 3. Servidor local HTTP
+      try {
+        const res = await fetch('/api/imagens');
+        if (res.ok) {
+          const data = await res.json();
+          const total = data.total !== undefined ? data.total : (Array.isArray(data) ? data.length : 0);
+          btn.innerHTML = `📥 Importar da Pasta 'recortes' (${total})`;
+          return data;
+        }
+      } catch (err) {
+        // Sem servidor local -> modo PWA/estático
+      }
+
+      // 4. PWA / GitHub Pages (exemplos estáticos)
+      btn.innerHTML = '📥 Exemplos (5)';
+      return {
+        pasta: 'recortes',
+        total: 5,
+        imagens: [
+          'recortes/exemplo_01.jpg',
+          'recortes/exemplo_02.jpg',
+          'recortes/exemplo_03.jpg',
+          'recortes/exemplo_04.jpg',
+          'recortes/exemplo_05.jpg'
+        ]
+      };
+    }
+
+    function abrirModalAjuda() {
+      document.getElementById('modalAjuda').classList.add('active');
+    }
+    function fecharModalAjuda() {
+      document.getElementById('modalAjuda').classList.remove('active');
+    }
+
+    // Carregar imagens quando o usuário clica no botão (ou na inicialização no Desktop)
+    async function carregarImagensExistentes() {
+      const btn = document.getElementById('btnCarregarPastas');
+      const textoAntes = btn.innerHTML;
+      btn.innerText = '⏳ Carregando...';
+      try {
+        const data = await verificarPastaRecortes();
+        if (data && data.imagens && data.imagens.length > 0) {
+          data.imagens.forEach(src => adicionarBotton(src));
+        } else {
+          atualizarGrade();
+        }
+      } catch (err) {
+        btn.innerHTML = textoAntes;
+        atualizarGrade();
+      }
+    }
+
+    // Cálculo da Grade Dinâmica na Folha A4
+    function atualizarGrade() {
+      pagesContainer.innerHTML = '';
+      const total = state.bottons.length;
+
+      if (total === 0) {
+        pagesContainer.innerHTML = `<div class="sheet-scale-box"><div class="sheet-wrapper"></div></div>`;
+        statusBar.innerHTML = 'Folha A4 em branco pronta para receber imagens.';
+        ajustarEscalaFolhas();
+        return;
+      }
+
+      const diamCortePx = state.diamCorteMM * MM_TO_PREVIEW_PX;
+      const diamArtePx = state.diamArteMM * MM_TO_PREVIEW_PX;
+
+      const A4_W_MM = 210.0;
+      const A4_H_MM = 297.0;
+      const espacoMinMM = 3.0;
+
+      const cols = Math.floor((A4_W_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const rows = Math.floor((A4_H_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const porPagina = Math.max(1, cols * rows);
+
+      const espacoX = (A4_W - (cols * diamCortePx)) / (cols + 1);
+      const espacoY = (A4_H - (rows * diamCortePx)) / (rows + 1);
+
+      const totalPaginas = Math.ceil(total / porPagina);
+      statusBar.innerHTML = `Total: <strong>${total} bottons</strong> | Grade: <strong>${cols}x${rows} (${porPagina}/folha)</strong> | <strong>${totalPaginas} pág. A4</strong>`;
+
+      for (let p = 0; p < totalPaginas; p++) {
+        const box = document.createElement('div');
+        box.className = 'sheet-scale-box';
+
+        const sheet = document.createElement('div');
+        sheet.className = 'sheet-wrapper';
+        const grid = document.createElement('div');
+        grid.className = 'sheet-grid';
+
+        const inicio = p * porPagina;
+        const fim = Math.min(inicio + porPagina, total);
+
+        for (let i = inicio; i < fim; i++) {
+          const slotIndex = i - inicio;
+          const r = Math.floor(slotIndex / cols);
+          const c = slotIndex % cols;
+
+          const x = espacoX + c * (diamCortePx + espacoX);
+          const y = espacoY + r * (diamCortePx + espacoY);
+
+          const slot = criarSlotBotton(i, x, y, diamCortePx, diamArtePx);
+          grid.appendChild(slot);
+        }
+
+        sheet.appendChild(grid);
+        box.appendChild(sheet);
+        pagesContainer.appendChild(box);
+      }
+
+      ajustarEscalaFolhas();
+    }
+
+    function criarSlotBotton(index, x, y, diamCortePx, diamArtePx) {
+      const b = state.bottons[index];
+      const slot = document.createElement('div');
+      slot.className = 'button-slot';
+      slot.style.width = `${diamCortePx}px`;
+      slot.style.height = `${diamCortePx}px`;
+      slot.style.left = `${x}px`;
+      slot.style.top = `${y}px`;
+
+      const outer = document.createElement('div');
+      outer.className = 'outer-border';
+      outer.style.background = state.corDobra;
+      slot.appendChild(outer);
+
+      const inner = document.createElement('div');
+      inner.className = 'inner-circle';
+      inner.style.width = `${diamArtePx}px`;
+      inner.style.height = `${diamArtePx}px`;
+      const offset = (diamCortePx - diamArtePx) / 2;
+      inner.style.left = `${offset}px`;
+      inner.style.top = `${offset}px`;
+
+      const img = document.createElement('img');
+      img.src = b.src;
+
+      const iw = b.imgElement.naturalWidth || 300;
+      const ih = b.imgElement.naturalHeight || 300;
+      const baseScale = Math.max(diamArtePx / iw, diamArtePx / ih);
+      b.baseScale = baseScale;
+
+      const renderW = iw * baseScale * b.zoom;
+      const renderH = ih * baseScale * b.zoom;
+
+      img.style.width = `${renderW}px`;
+      img.style.height = `${renderH}px`;
+
+      const posX = ((diamArtePx - renderW) / 2) + (b.panX * diamArtePx);
+      const posY = ((diamArtePx - renderH) / 2) + (b.panY * diamArtePx);
+      img.style.left = `${posX}px`;
+      img.style.top = `${posY}px`;
+
+      inner.appendChild(img);
+      slot.appendChild(inner);
+
+      const guide = document.createElement('div');
+      guide.className = state.linhaGuia === 'escura' ? 'guide-line dark' : 'guide-line';
+      inner.appendChild(guide);
+
+      const badge = document.createElement('div');
+      badge.className = 'badge-index';
+      badge.innerText = index + 1;
+      slot.appendChild(badge);
+
+      const delBtn = document.createElement('div');
+      delBtn.className = 'btn-delete-quick';
+      delBtn.title = 'Remover este botton';
+      delBtn.innerHTML = '&times;';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        state.bottons.splice(index, 1);
+        atualizarGrade();
+      };
+      slot.appendChild(delBtn);
+
+      slot.onclick = () => abrirModalAjuste(index);
+      return slot;
+    }
+
+    function limparTudo() {
+      if (state.bottons.length === 0) return;
+      if (confirm(`Deseja remover todos os ${state.bottons.length} bottons da folha?`)) {
+        state.bottons = [];
+        atualizarGrade();
+      }
+    }
+
+    // Linha Guia Clara / Escura
+    function aplicarEstiloLinhaGuia() {
+      const escura = state.linhaGuia === 'escura';
+      modalGuide.classList.toggle('dark', escura);
+
+      const btnHeader = document.getElementById('btnToggleGuia');
+      if (btnHeader) {
+        btnHeader.innerHTML = escura ? '⚫ Linha: Escura' : '⚪ Linha: Clara';
+      }
+
+      const btnModal = document.getElementById('btnToggleGuiaModal');
+      if (btnModal) {
+        btnModal.innerHTML = escura ? '⚫ Escura (trocar para Clara)' : '⚪ Clara (trocar para Escura)';
+      }
+
+      document.querySelectorAll('.button-slot .guide-line').forEach(el => {
+        el.classList.toggle('dark', escura);
+      });
+    }
+
+    function alternarLinhaGuia() {
+      state.linhaGuia = state.linhaGuia === 'clara' ? 'escura' : 'clara';
+      aplicarEstiloLinhaGuia();
+    }
+
+    // Modal de Enquadramento com Pan (1 dedo/mouse) e Pinch-to-Zoom (2 dedos)
+    const activePointers = new Map();
+    let prevPinchDist = null;
+
+    function getViewportSize() {
+      return cropViewport.clientWidth || 320;
+    }
+
+    function abrirModalAjuste(index) {
+      state.editandoIndex = index;
+      const b = state.bottons[index];
+
+      modalImg.src = b.src;
+      zoomSlider.value = b.zoom;
+      zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+
+      cropViewport.style.background = state.corDobra;
+      aplicarEstiloLinhaGuia();
+
+      modalBackdrop.classList.add('active');
+
+      // Configura guia e imagem após o modal ficar visível (clientWidth real)
+      requestAnimationFrame(() => {
+        const vpSize = getViewportSize();
+        const ratio = state.diamArteMM / state.diamCorteMM;
+        modalGuide.style.width = `${vpSize * ratio}px`;
+        modalGuide.style.height = `${vpSize * ratio}px`;
+        atualizarImagemModal();
+      });
+    }
+
+    function fecharModal() {
+      activePointers.clear();
+      prevPinchDist = null;
+      modalBackdrop.classList.remove('active');
+      state.editandoIndex = null;
+      atualizarGrade();
+    }
+
+    function atualizarImagemModal() {
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      const iw = b.imgElement.naturalWidth || 300;
+      const ih = b.imgElement.naturalHeight || 300;
+
+      const vpSize = getViewportSize();
+      const ratio = state.diamArteMM / state.diamCorteMM;
+      const viewInnerSize = vpSize * ratio;
+
+      const baseScale = Math.max(viewInnerSize / iw, viewInnerSize / ih);
+      const renderW = iw * baseScale * b.zoom;
+      const renderH = ih * baseScale * b.zoom;
+
+      modalImg.style.width = `${renderW}px`;
+      modalImg.style.height = `${renderH}px`;
+
+      const posX = ((vpSize - renderW) / 2) + (b.panX * viewInnerSize);
+      const posY = ((vpSize - renderH) / 2) + (b.panY * viewInnerSize);
+
+      modalImg.style.left = `${posX}px`;
+      modalImg.style.top = `${posY}px`;
+    }
+
+    function distanciaEntrePonteiros() {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return null;
+      const dx = pts[0].x - pts[1].x;
+      const dy = pts[0].y - pts[1].y;
+      return Math.hypot(dx, dy);
+    }
+
+    cropViewport.addEventListener('pointerdown', (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      cropViewport.setPointerCapture(e.pointerId);
+      if (activePointers.size === 2) {
+        prevPinchDist = distanciaEntrePonteiros();
+      }
+    });
+
+    cropViewport.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId) || state.editandoIndex === null) return;
+      const prev = activePointers.get(e.pointerId);
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const b = state.bottons[state.editandoIndex];
+
+      if (activePointers.size === 2) {
+        const dist = distanciaEntrePonteiros();
+        if (prevPinchDist && dist) {
+          const factor = dist / prevPinchDist;
+          b.zoom = Math.min(Math.max(0.5, b.zoom * factor), 3.0);
+          zoomSlider.value = b.zoom;
+          zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+          atualizarImagemModal();
+        }
+        prevPinchDist = dist;
+        return;
+      }
+
+      if (activePointers.size === 1) {
+        const vpSize = getViewportSize();
+        const ratio = state.diamArteMM / state.diamCorteMM;
+        const viewInnerSize = vpSize * ratio;
+        b.panX += dx / viewInnerSize;
+        b.panY += dy / viewInnerSize;
+        atualizarImagemModal();
+      }
+    });
+
+    function encerrarPonteiro(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        prevPinchDist = null;
+      }
+    }
+    cropViewport.addEventListener('pointerup', encerrarPonteiro);
+    cropViewport.addEventListener('pointercancel', encerrarPonteiro);
+
+    zoomSlider.addEventListener('input', (e) => {
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      b.zoom = parseFloat(e.target.value);
+      zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+      atualizarImagemModal();
+    });
+
+    cropViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      const delta = e.deltaY < 0 ? 0.05 : -0.05;
+      b.zoom = Math.min(Math.max(0.5, b.zoom + delta), 3.0);
+      zoomSlider.value = b.zoom;
+      zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+      atualizarImagemModal();
+    });
+
+    function duplicarBottonAtual() {
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      state.bottons.splice(state.editandoIndex + 1, 0, {
+        id: Date.now() + Math.random(),
+        src: b.src,
+        imgElement: b.imgElement,
+        panX: b.panX,
+        panY: b.panY,
+        zoom: b.zoom
+      });
+      fecharModal();
+    }
+
+    function excluirBottonAtual() {
+      if (state.editandoIndex === null) return;
+      state.bottons.splice(state.editandoIndex, 1);
+      fecharModal();
+    }
+
+    // Gera o documento PDF em 300 DPI em memória
+    async function gerarDocumentoPDF() {
+      const DPI = 300;
+      const MM_TO_PX = DPI / 25.4;
+      const A4_W_PX = Math.round(210.0 * MM_TO_PX);
+      const A4_H_PX = Math.round(297.0 * MM_TO_PX);
+
+      const diamCortePx = Math.round(state.diamCorteMM * MM_TO_PX);
+      const diamArtePx = Math.round(state.diamArteMM * MM_TO_PX);
+
+      const A4_W_MM = 210.0;
+      const A4_H_MM = 297.0;
+      const espacoMinMM = 3.0;
+
+      const cols = Math.floor((A4_W_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const rows = Math.floor((A4_H_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const porPagina = Math.max(1, cols * rows);
+
+      const espacoXPx = (A4_W_PX - (cols * diamCortePx)) / (cols + 1);
+      const espacoYPx = (A4_H_PX - (rows * diamCortePx)) / (rows + 1);
+
+      const total = state.bottons.length;
+      const totalPaginas = Math.ceil(total / porPagina);
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      for (let p = 0; p < totalPaginas; p++) {
+        if (p > 0) pdf.addPage('a4', 'portrait');
+
+        const canvas = document.createElement('canvas');
+        canvas.width = A4_W_PX;
+        canvas.height = A4_H_PX;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, A4_W_PX, A4_H_PX);
+
+        const inicio = p * porPagina;
+        const fim = Math.min(inicio + porPagina, total);
+
+        for (let i = inicio; i < fim; i++) {
+          const slotIndex = i - inicio;
+          const r = Math.floor(slotIndex / cols);
+          const c = slotIndex % cols;
+
+          const x = Math.round(espacoXPx + c * (diamCortePx + espacoXPx));
+          const y = Math.round(espacoYPx + r * (diamCortePx + espacoYPx));
+
+          // 1. Círculo externo de dobra
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x + diamCortePx/2, y + diamCortePx/2, diamCortePx/2, 0, Math.PI * 2);
+          ctx.fillStyle = state.corDobra;
+          ctx.fill();
+          ctx.restore();
+
+          // 2. Círculo interno (imagem recortada redonda)
+          const b = state.bottons[i];
+          const offset = (diamCortePx - diamArtePx) / 2;
+          const imgX = x + offset;
+          const imgY = y + offset;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(imgX + diamArtePx/2, imgY + diamArtePx/2, diamArtePx/2, 0, Math.PI * 2);
+          ctx.clip();
+
+          const iw = b.imgElement.naturalWidth || 300;
+          const ih = b.imgElement.naturalHeight || 300;
+          const baseScale = Math.max(diamArtePx / iw, diamArtePx / ih);
+          const renderW = iw * baseScale * b.zoom;
+          const renderH = ih * baseScale * b.zoom;
+
+          const renderX = imgX + ((diamArtePx - renderW) / 2) + (b.panX * diamArtePx);
+          const renderY = imgY + ((diamArtePx - renderH) / 2) + (b.panY * diamArtePx);
+
+          ctx.drawImage(b.imgElement, renderX, renderY, renderW, renderH);
+          ctx.restore();
+
+          // 3. Linha externa de corte
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x + diamCortePx/2, y + diamCortePx/2, diamCortePx/2, 0, Math.PI * 2);
+          ctx.strokeStyle = '#b4b4b4';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+      }
+
+      return pdf;
+    }
+
+    // Salvar PDF (Android MediaStore / Desktop Salvar Como / Navegador Download)
+    async function exportarPDF300DPI() {
+      if (state.bottons.length === 0) {
+        alert("Adicione imagens antes de gerar o PDF!");
+        return;
+      }
+      statusBar.innerHTML = '⏳ <strong>Gerando PDF em 300 DPI...</strong>';
+      await new Promise(r => setTimeout(r, 40));
+
+      const filename = `folha_bottons_${state.diamCorteMM}mm.pdf`;
+      const pdf = await gerarDocumentoPDF();
+
+      // 1. Android nativo
+      if (isAndroidApp() && window.AndroidBridge.savePdf) {
+        try {
+          const base64Data = pdf.output('datauristring');
+          const res = JSON.parse(window.AndroidBridge.savePdf(base64Data, filename));
+          if (res && res.success) {
+            statusBar.innerHTML = `✅ <strong>PDF salvo em: ${res.path}</strong>`;
+            return;
+          }
+          if (res && res.error) {
+            alert('Erro ao salvar PDF: ' + res.error);
+            statusBar.innerHTML = '⚠️ Não foi possível salvar o PDF.';
+            return;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // 2. Desktop Windows nativo (pywebview)
+      if (isDesktopApp() && window.pywebview.api.save_pdf) {
+        try {
+          const base64Data = pdf.output('datauristring');
+          const res = await window.pywebview.api.save_pdf(base64Data, filename);
+          if (res && res.success) {
+            statusBar.innerHTML = `✅ <strong>PDF salvo em: ${res.path}</strong>`;
+            return;
+          }
+          if (res && res.cancelled) {
+            statusBar.innerHTML = 'Salvamento cancelado.';
+            return;
+          }
+          if (res && res.error) {
+            alert('Erro ao salvar PDF: ' + res.error);
+            statusBar.innerHTML = '⚠️ Não foi possível salvar o PDF.';
+            return;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // 3. Navegador / PWA
+      pdf.save(filename);
+      statusBar.innerHTML = '✅ <strong>PDF baixado com sucesso em 300 DPI!</strong>';
+    }
+
+    // Compartilhar PDF (WhatsApp, Drive, App de Impressora no Android / PWA)
+    async function compartilharPDF() {
+      if (state.bottons.length === 0) {
+        alert("Adicione imagens antes de compartilhar!");
+        return;
+      }
+      statusBar.innerHTML = '⏳ <strong>Preparando PDF para compartilhar...</strong>';
+      await new Promise(r => setTimeout(r, 40));
+
+      const filename = `folha_bottons_${state.diamCorteMM}mm.pdf`;
+      const pdf = await gerarDocumentoPDF();
+
+      if (isAndroidApp() && window.AndroidBridge.sharePdf) {
+        try {
+          const base64Data = pdf.output('datauristring');
+          const res = JSON.parse(window.AndroidBridge.sharePdf(base64Data, filename));
+          statusBar.innerHTML = res.success
+            ? '📤 <strong>Escolha onde enviar ou abrir o PDF!</strong>'
+            : '⚠️ Não foi possível compartilhar o PDF.';
+          return;
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      if (navigator.share) {
+        try {
+          const blob = pdf.output('blob');
+          const file = new File([blob], filename, { type: 'application/pdf' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Folha de Bottons (A4 - 300 DPI)',
+              files: [file]
+            });
+            statusBar.innerHTML = '📤 <strong>PDF compartilhado!</strong>';
+            return;
+          }
+        } catch (e) {
+          if (e.name === 'AbortError') {
+            statusBar.innerHTML = 'Compartilhamento cancelado.';
+            return;
+          }
+        }
+      }
+
+      pdf.save(filename);
+      statusBar.innerHTML = '✅ <strong>PDF baixado em 300 DPI!</strong>';
+    }
+
+    // Imprimir direto (Android PrintManager Wi-Fi / Desktop / PWA)
+    async function imprimirDireto() {
+      if (state.bottons.length === 0) {
+        alert("Adicione imagens antes de imprimir!");
+        return;
+      }
+      statusBar.innerHTML = '⏳ <strong>Preparando folha para impressão...</strong>';
+      await new Promise(r => setTimeout(r, 40));
+
+      const filename = `folha_bottons_${state.diamCorteMM}mm.pdf`;
+      const pdf = await gerarDocumentoPDF();
+
+      // 1. Android nativo -> PrintManager (impressão pela rede Wi-Fi / USB)
+      if (isAndroidApp() && window.AndroidBridge.printPdf) {
+        try {
+          const base64Data = pdf.output('datauristring');
+          const res = JSON.parse(window.AndroidBridge.printPdf(base64Data, filename));
+          statusBar.innerHTML = res.success
+            ? '🖨️ <strong>Serviço de impressão do Android aberto!</strong>'
+            : `⚠️ ${res.error || 'Erro ao abrir impressão.'}`;
+          return;
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // 2. Desktop / Navegador
+      pdf.autoPrint();
+      const blobUrl = pdf.output('bloburl');
+
+      let printIframe = document.getElementById('printIframe');
+      if (!printIframe) {
+        printIframe = document.createElement('iframe');
+        printIframe.id = 'printIframe';
+        printIframe.style.position = 'fixed';
+        printIframe.style.right = '0';
+        printIframe.style.bottom = '0';
+        printIframe.style.width = '0';
+        printIframe.style.height = '0';
+        printIframe.style.border = '0';
+        document.body.appendChild(printIframe);
+      }
+
+      printIframe.src = blobUrl;
+      printIframe.onload = () => {
+        try {
+          printIframe.contentWindow.focus();
+          printIframe.contentWindow.print();
+          statusBar.innerHTML = '🖨️ <strong>Janela de impressão aberta!</strong>';
+        } catch (e) {
+          try {
+            window.print();
+            statusBar.innerHTML = '🖨️ <strong>Janela de impressão aberta!</strong>';
+          } catch (e2) {
+            window.open(blobUrl, '_blank');
+            statusBar.innerHTML = '🖨️ <strong>Abrindo documento para impressão...</strong>';
+          }
+        }
+      };
+    }
+
+    // Registrar Service Worker para modo PWA Offline (GitHub Pages)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      if (location.hostname !== 'appassets.androidplatform.net') {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    }
+
+    // Inicialização automática
+    let desktopLoaded = false;
+    window.addEventListener('pywebviewready', () => {
+      configurarBotoesPlataforma();
+      if (!desktopLoaded) {
+        desktopLoaded = true;
+        carregarImagensExistentes();
+      }
+    });
+
+    window.onload = () => {
+      configurarBotoesPlataforma();
+      atualizarGrade();
+      // No Windows Desktop (pywebview/servidor local) carrega automaticamente;
+      // no Android e PWA começa leve com folha em branco e atualiza o contador do botão Exemplos.
+      if (isDesktopApp()) {
+        if (!desktopLoaded) {
+          desktopLoaded = true;
+          carregarImagensExistentes();
+        }
+      } else {
+        verificarPastaRecortes();
+      }
+    };
+  </script>
+</body>
+</html>
