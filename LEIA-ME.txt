@@ -1,0 +1,16 @@
+﻿==================================================
+  BottonMaker Studio - Gerador de Folhas A4
+==================================================
+
+COMO USAR:
+1. Abra o BottonMaker Studio pelo atalho ou por BottonMaker.exe.
+2. Clique em "Adicionar Fotos" ou coloque suas imagens em:
+   Documentos\BottonMaker\recortes (ou na pasta 'recortes' ao lado do programa)
+   e clique em "Importar da Pasta 'recortes'".
+3. Clique sobre qualquer botton para ajustar Zoom e posição da imagem.
+   Se a imagem tiver fundo branco, troque a "Linha Guia" para Escura.
+4. Clique em "Imprimir Folha" para imprimir direto ou em "Salvar PDF (300 DPI)".
+
+DICA DE IMPRESSÃO:
+Na janela da impressora, selecione sempre "Tamanho Real" ou "Escala: 100%"
+para que os bottons saiam exatamente com 35 mm no papel.

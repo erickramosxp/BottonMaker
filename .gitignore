@@ -1,0 +1,23 @@
+# Build artifacts (PyInstaller e Inno Setup)
+build/
+dist/
+release/
+*.spec
+*.exe
+*.zip
+
+# Arquivos gerados pelo uso local
+*.pdf
+preview_folha.jpg
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Sistema / IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

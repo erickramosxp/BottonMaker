@@ -1,0 +1,14 @@
+﻿BottonMaker Studio - Guia Rápido
+
+O que o programa faz:
+• Monta folhas A4 prontas para bottons (padrão 35 mm de corte e 25 mm de arte).
+• Clique em qualquer botton para mover a imagem, dar zoom e ajustar o enquadramento.
+• Alterne a linha guia entre Clara e Escura para enxergar bem em imagens com fundo branco.
+• Imprima direto na impressora ou salve em PDF de alta qualidade (300 DPI).
+
+Como usar após instalar:
+1. Abra o BottonMaker pelo atalho.
+2. Clique em "Adicionar Fotos" ou coloque imagens em: Documentos\BottonMaker\recortes.
+3. Na impressão, selecione sempre "Tamanho Real" ou "Escala: 100%".
+
+Nas próximas telas você escolhe livremente a pasta de instalação e os atalhos desejados.

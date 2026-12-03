@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editor e Gerador de Folha para Bottons (A4)</title>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    
+    /* Toolbar */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
+    .brand span { color: #818cf8; }
+    
+    .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .param-group { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-muted); background: #0f172a; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); }
+    .param-group input[type="number"] { width: 52px; background: transparent; border: none; color: #fff; font-weight: bold; text-align: center; }
+    .param-group input[type="color"] { width: 24px; height: 24px; border: none; border-radius: 4px; cursor: pointer; background: transparent; }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-success { background: #10b981; color: #fff; }
+    .btn-success:hover { background: #059669; transform: translateY(-1px); }
+    
+    /* Workspace */
+    main {
+      flex: 1;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .status-bar {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      background: var(--panel);
+      padding: 8px 20px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+    .status-bar strong { color: #fff; }
+
+    /* A4 Paper Container */
+    .sheet-wrapper {
+      position: relative;
+      background: #ffffff;
+      width: 794px;  /* Proporção exata A4 96 DPI preview */
+      height: 1123px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      border-radius: 4px;
+      margin-bottom: 40px;
+      overflow: hidden;
+    }
+    .sheet-grid {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+    }
+
+    /* Individual Button Circle */
+    .button-slot {
+      position: absolute;
+      border-radius: 50%;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .button-slot:hover {
+      transform: scale(1.05);
+      z-index: 10;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+    }
+    .button-slot .outer-border {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      border-radius: 50%;
+      background: #919191;
+      border: 1px solid rgba(0,0,0,0.25);
+    }
+    .button-slot .inner-circle {
+      position: absolute;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #fff;
+    }
+    .button-slot .inner-circle img {
+      position: absolute;
+      pointer-events: none;
+      transform-origin: center center;
+    }
+    .button-slot .guide-line {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.8);
+      pointer-events: none;
+    }
+    .button-slot .guide-line.dark {
+      border-color: rgba(15, 23, 42, 0.85);
+    }
+    .button-slot .badge-index {
+      position: absolute;
+      top: -4px; left: -4px;
+      background: rgba(0,0,0,0.75);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      pointer-events: none;
+    }
+    .button-slot .btn-delete-quick {
+      position: absolute;
+      top: -6px; right: -6px;
+      width: 22px; height: 22px;
+      background: #ef4444;
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: bold;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.6);
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      z-index: 25;
+      border: 2px solid #fff;
+    }
+    .button-slot:hover .btn-delete-quick {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .button-slot .btn-delete-quick:hover {
+      background: #dc2626;
+      transform: scale(1.15);
+    }
+
+    /* Modal de Ajuste Interativo */
+    .modal-backdrop {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      width: 90%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+    .modal h3 { font-size: 1.2rem; }
+    .crop-viewport {
+      width: 320px;
+      height: 320px;
+      position: relative;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #919191;
+      border: 2px solid #64748b;
+      cursor: grab;
+      touch-action: none;
+    }
+    .crop-viewport:active { cursor: grabbing; }
+    .crop-viewport img {
+      position: absolute;
+      user-select: none;
+      pointer-events: none;
+      transform-origin: 0 0;
+    }
+    .crop-viewport .guide-25mm {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: calc(320px * (25 / 35));
+      height: calc(320px * (25 / 35));
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.18);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .crop-viewport .guide-25mm.dark {
+      border-color: rgba(15, 23, 42, 0.95);
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.28);
+    }
+    .crop-controls {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0f172a;
+      padding: 12px 16px;
+      border-radius: 8px;
+    }
+    .slider-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.85rem; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--primary); }
+    .modal-actions { display: flex; gap: 10px; width: 100%; justify-content: flex-end; }
+
+    /* Empty state */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #64748b;
+      gap: 12px;
+      padding: 40px;
+      text-align: center;
+    }
+    .empty-state svg { width: 48px; height: 48px; stroke: #94a3b8; }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      header, .status-bar, .modal-backdrop, .btn-delete-quick, .badge-index, .guide-line {
+        display: none !important;
+      }
+      main {
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .sheet-wrapper {
+        box-shadow: none !important;
+        margin: 0 !important;
+        page-break-after: always;
+        page-break-inside: avoid;
+        width: 210mm !important;
+        height: 297mm !important;
+      }
+    }
+  </style>
+  <script src="jspdf.umd.min.js"></script>
+  <script>
+    if (!window.jspdf) {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      🔘 <span>BottonMaker</span> Studio
+    </div>
+
+    <div class="controls">
+      <div class="param-group">
+        <label>Corte:</label>
+        <input type="number" id="diamCorte" value="35" min="20" max="65" step="0.5"> mm
+      </div>
+      <div class="param-group">
+        <label>Arte Central:</label>
+        <input type="number" id="diamArte" value="25" min="15" max="60" step="0.5"> mm
+      </div>
+      <div class="param-group">
+        <label>Cor Dobra:</label>
+        <input type="color" id="corDobra" value="#919191">
+      </div>
+
+      <button class="btn btn-secondary" id="btnToggleGuia" onclick="alternarLinhaGuia()" title="Alterna a cor da linha guia do círculo entre clara e escura (não aparece na impressão)">
+        ⚪ Linha: Clara
+      </button>
+
+      <input type="file" id="fileInput" multiple accept="image/*" style="display: none;">
+      <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()" title="Escolha novas fotos ou imagens do seu computador">
+        📁 Adicionar Fotos
+      </button>
+
+      <button class="btn btn-secondary" id="btnCarregarPastas" onclick="carregarImagensExistentes()" title="Importa as imagens que estão dentro da pasta 'recortes'">
+        📥 Importar da Pasta 'recortes'
+      </button>
+
+      <button class="btn btn-secondary" style="color: #fca5a5;" onclick="limparTudo()" title="Remove todas as imagens da folha">
+        🗑️ Limpar Folha
+      </button>
+
+      <button class="btn btn-secondary" onclick="abrirModalAjuda()" title="Guia e explicação de cada função">
+        ❓ Ajuda
+      </button>
+
+      <button class="btn btn-primary" id="btnImprimir" onclick="imprimirDireto()" title="Abre o diálogo de impressão da sua impressora imediatamente">
+        🖨️ Imprimir Folha
+      </button>
+
+      <button class="btn btn-success" id="btnExportarPDF" onclick="exportarPDF300DPI()" title="Gera o arquivo PDF em 300 DPI para salvar no computador">
+        📥 Salvar PDF (300 DPI)
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-bar" id="statusBar">
+      Carregue imagens para montar a folha A4 dinamicamente.
+    </div>
+
+    <div id="pagesContainer">
+      <div class="sheet-wrapper"></div>
+    </div>
+  </main>
+
+  <!-- Modal de Enquadramento da Imagem -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3>Ajustar Enquadramento</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); text-align: center;">
+        Arraste a imagem para centralizar e use o controle de Zoom.<br>
+        <strong style="color: #fff;">A linha pontilhada mostra exatamente o que ficará na frente do botton!</strong>
+      </p>
+
+      <div class="crop-viewport" id="cropViewport">
+        <img id="modalImg" src="" alt="preview">
+        <div class="guide-25mm" id="modalGuide"></div>
+      </div>
+
+      <div class="crop-controls">
+        <div class="slider-row">
+          <span>Zoom:</span>
+          <input type="range" id="zoomSlider" min="0.5" max="3.0" step="0.02" value="1.0">
+          <span id="zoomVal">100%</span>
+        </div>
+        <div class="slider-row">
+          <span>Linha Guia:</span>
+          <button class="btn btn-secondary" id="btnToggleGuiaModal" style="font-size: 0.8rem; padding: 5px 12px; flex: 1; justify-content: center;" onclick="alternarLinhaGuia()" title="Alterna entre linha clara e escura para enxergar melhor em imagens claras ou escuras (não sai na impressão)">
+            ⚪ Clara (trocar para Escura)
+          </button>
+        </div>
+        <div class="slider-row">
+          <button class="btn btn-secondary" style="font-size: 0.8rem; padding: 4px 10px;" onclick="duplicarBottonAtual()">
+            ➕ Duplicar este Botton
+          </button>
+          <button class="btn btn-secondary" style="font-size: 0.8rem; padding: 4px 10px; color: #f87171;" onclick="excluirBottonAtual()">
+            🗑️ Excluir
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" onclick="fecharModal()">Concluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Ajuda / Guia de Uso -->
+  <div class="modal-backdrop" id="modalAjuda">
+    <div class="modal" style="max-width: 620px; align-items: stretch; max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+        <h3 style="font-size: 1.25rem;">❓ Guia de Uso do BottonMaker</h3>
+        <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 1.1rem; line-height: 1;" onclick="fecharModalAjuda()">&times;</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 14px; font-size: 0.9rem; line-height: 1.5; color: #cbd5e1; margin-top: 10px;">
+        <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #818cf8;">📏 Medidas do Botton:</strong>
+          <ul style="margin-left: 20px; margin-top: 6px;">
+            <li><strong>Corte (mm):</strong> Tamanho total do círculo que você vai recortar com a tesoura ou furador (padrão: 35 mm).</li>
+            <li><strong>Arte Central (mm):</strong> O diâmetro do desenho visível que fica na frente do botton (padrão: 25 mm).</li>
+            <li><strong>Cor Dobra:</strong> A cor da borda que dobra para trás da concha de metal (o anel cinza neutro que evita bordas brancas).</li>
+          </ul>
+        </div>
+
+        <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #38bdf8;">🖱️ Como Ajustar a Imagem (Enquadramento):</strong>
+          <ul style="margin-left: 20px; margin-top: 6px;">
+            <li><strong>Clique no botton:</strong> Abre a tela de enquadramento em tamanho grande.</li>
+            <li><strong>Arraste com o mouse:</strong> Mova a foto para centralizar o rosto ou detalhe onde quiser.</li>
+            <li><strong>Zoom:</strong> Use a barra deslizante ou a rodinha (scroll) do mouse para aproximar ou afastar.</li>
+            <li><strong>Linha pontilhada:</strong> Mostra com exatidão onde o botton vai dobrar (você pode alternar entre <strong>Linha Clara</strong> e <strong>Linha Escura</strong> para visualizar melhor em fotos claras ou com fundo branco; ela não aparece na impressão).</li>
+          </ul>
+        </div>
+
+        <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #4ade80;">⚡ Barra de Ferramentas:</strong>
+          <ul style="margin-left: 20px; margin-top: 6px;">
+            <li><strong>📁 Adicionar Fotos:</strong> Carregue novas fotos ou imagens do seu computador.</li>
+            <li><strong>📥 Importar da Pasta 'recortes':</strong> Carrega de uma vez todas as fotos salvas na pasta local <code>recortes/</code>.</li>
+            <li><strong>✕ Vermelho no Botton:</strong> Ao passar o mouse por cima de qualquer botton na folha, clique no <code>✕</code> para remover sem abrir janelas.</li>
+            <li><strong>🗑️ Limpar Folha:</strong> Zera a folha e deixa em branco para um novo trabalho.</li>
+            <li><strong>⚪/⚫ Linha (Clara / Escura):</strong> Alterna a cor do círculo guia pontilhado conforme a cor de fundo da imagem (não sai na impressão).</li>
+            <li><strong>🖨️ Imprimir Folha / 📥 Salvar PDF (300 DPI):</strong> Imprime direto na impressora ou salva a folha A4 oficial em alta qualidade.</li>
+          </ul>
+        </div>
+
+        <div style="background: #1e1b4b; padding: 10px 14px; border-radius: 8px; border: 1px solid #4338ca; color: #c7d2fe; font-size: 0.85rem;">
+          💡 <strong>Dica de Impressão:</strong> Na janela da sua impressora, selecione sempre <strong>"Tamanho Real"</strong> ou <strong>"Escala: 100%"</strong> para que os 35 mm saiam exatos no papel!
+        </div>
+      </div>
+
+      <div class="modal-actions" style="margin-top: 10px;">
+        <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="fecharModalAjuda()">Entendi, fechar guia</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Estado global da aplicação
+    const state = {
+      diamCorteMM: 35.0,
+      diamArteMM: 25.0,
+      corDobra: '#919191',
+      linhaGuia: 'clara', // 'clara' | 'escura'
+      bottons: [], // Array de objetos { id, src, panX, panY, zoom, imgElement }
+      editandoIndex: null
+    };
+
+    // Parâmetros A4 em tela (Preview a 96 DPI: 794 x 1123 px)
+    const PREVIEW_DPI = 96;
+    const MM_TO_PREVIEW_PX = PREVIEW_DPI / 25.4;
+    const A4_W = 794;
+    const A4_H = 1123;
+
+    // Elementos DOM
+    const fileInput = document.getElementById('fileInput');
+    const pagesContainer = document.getElementById('pagesContainer');
+    const statusBar = document.getElementById('statusBar');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalImg = document.getElementById('modalImg');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const zoomVal = document.getElementById('zoomVal');
+    const cropViewport = document.getElementById('cropViewport');
+    const modalGuide = document.getElementById('modalGuide');
+
+    // Inputs de configuração
+    document.getElementById('diamCorte').addEventListener('input', (e) => {
+      state.diamCorteMM = parseFloat(e.target.value) || 35.0;
+      atualizarGrade();
+    });
+    document.getElementById('diamArte').addEventListener('input', (e) => {
+      state.diamArteMM = parseFloat(e.target.value) || 25.0;
+      atualizarGrade();
+    });
+    document.getElementById('corDobra').addEventListener('input', (e) => {
+      state.corDobra = e.target.value;
+      atualizarGrade();
+    });
+
+    // Upload de arquivos
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          adicionarBotton(event.target.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      fileInput.value = '';
+    });
+
+    function adicionarBotton(src) {
+      const img = new Image();
+      img.onload = () => {
+        state.bottons.push({
+          id: Date.now() + Math.random(),
+          src: src,
+          imgElement: img,
+          panX: 0,
+          panY: 0,
+          zoom: 1.0,
+          baseScale: 1.0
+        });
+        atualizarGrade();
+      };
+      img.src = src;
+    }
+
+    // Consulta dinamicamente a pasta recortes e atualiza o número no botão
+    async function verificarPastaRecortes() {
+      // 1. Suporte ao aplicativo Desktop nativo (pywebview)
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.get_images) {
+        try {
+          const data = await window.pywebview.api.get_images();
+          const total = data.total || 0;
+          const btn = document.getElementById('btnCarregarPastas');
+          btn.innerHTML = `📥 Importar da Pasta 'recortes' (${total})`;
+          btn.title = `Importa automaticamente as ${total} imagens encontradas na pasta 'recortes'`;
+          return data;
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // 2. Suporte via servidor HTTP ou API
+      try {
+        const res = await fetch('/api/imagens');
+        if (res.ok) {
+          const data = await res.json();
+          const total = data.total !== undefined ? data.total : (Array.isArray(data) ? data.length : 0);
+          const btn = document.getElementById('btnCarregarPastas');
+          btn.innerHTML = `📥 Importar da Pasta 'recortes' (${total})`;
+          btn.title = `Importa automaticamente as ${total} imagens encontradas na pasta 'recortes'`;
+          return data;
+        }
+      } catch (err) {
+        // Modo offline / sem servidor
+      }
+      return null;
+    }
+
+    function abrirModalAjuda() {
+      document.getElementById('modalAjuda').classList.add('active');
+    }
+    function fecharModalAjuda() {
+      document.getElementById('modalAjuda').classList.remove('active');
+    }
+
+    // Carregar imagens dinamicamente da pasta padrão recortes/
+    async function carregarImagensExistentes() {
+      const btn = document.getElementById('btnCarregarPastas');
+      btn.innerText = '⏳ Carregando...';
+      try {
+        const data = await verificarPastaRecortes();
+        if (data) {
+          const files = data.imagens || (Array.isArray(data) ? data : []);
+          if (files.length > 0) {
+            files.forEach(src => adicionarBotton(src));
+          } else {
+            statusBar.innerHTML = 'Folha A4 em branco pronta para receber imagens.';
+            atualizarGrade();
+          }
+        } else {
+          atualizarGrade();
+        }
+      } catch (err) {
+        atualizarGrade();
+      }
+    }
+
+    function carregarExemplosPadrao() {
+      // Fallback para quando o arquivo é aberto diretamente sem servidor
+      const paths = [];
+      for (let i = 1; i <= 33; i++) {
+        paths.push(`recortes/botton_${String(i).padStart(2, '0')}.jpg`);
+      }
+      paths.forEach(p => adicionarBotton(p));
+    }
+
+    // Cálculo da Grade Dinâmica na Folha A4
+    function atualizarGrade() {
+      pagesContainer.innerHTML = '';
+      const total = state.bottons.length;
+
+      // Se não tiver nenhuma imagem, apenas exibe a folha A4 em branco sem avisos
+      if (total === 0) {
+        pagesContainer.innerHTML = `<div class="sheet-wrapper"></div>`;
+        statusBar.innerHTML = 'Folha A4 em branco pronta para receber imagens.';
+        return;
+      }
+
+      const diamCortePx = state.diamCorteMM * MM_TO_PREVIEW_PX;
+      const diamArtePx = state.diamArteMM * MM_TO_PREVIEW_PX;
+
+      // Cálculo de quantas colunas e linhas cabem
+      const A4_W_MM = 210.0;
+      const A4_H_MM = 297.0;
+      const espacoMinMM = 3.0;
+
+      const cols = Math.floor((A4_W_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const rows = Math.floor((A4_H_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const porPagina = cols * rows;
+
+      // Espaçamento uniforme
+      const espacoX = (A4_W - (cols * diamCortePx)) / (cols + 1);
+      const espacoY = (A4_H - (rows * diamCortePx)) / (rows + 1);
+
+      const totalPaginas = Math.ceil(total / porPagina);
+      statusBar.innerHTML = `Total: <strong>${total} bottons</strong> | Capacidade: <strong>${cols}x${rows} (${porPagina} por folha)</strong> | <strong>${totalPaginas} página(s) A4</strong>`;
+
+      for (let p = 0; p < totalPaginas; p++) {
+        const sheet = document.createElement('div');
+        sheet.className = 'sheet-wrapper';
+        const grid = document.createElement('div');
+        grid.className = 'sheet-grid';
+
+        const inicio = p * porPagina;
+        const fim = Math.min(inicio + porPagina, total);
+
+        for (let i = inicio; i < fim; i++) {
+          const slotIndex = i - inicio;
+          const r = Math.floor(slotIndex / cols);
+          const c = slotIndex % cols;
+
+          const x = espacoX + c * (diamCortePx + espacoX);
+          const y = espacoY + r * (diamCortePx + espacoY);
+
+          const slot = criarSlotBotton(i, x, y, diamCortePx, diamArtePx);
+          grid.appendChild(slot);
+        }
+
+        sheet.appendChild(grid);
+        pagesContainer.appendChild(sheet);
+      }
+    }
+
+    function criarSlotBotton(index, x, y, diamCortePx, diamArtePx) {
+      const b = state.bottons[index];
+      const slot = document.createElement('div');
+      slot.className = 'button-slot';
+      slot.style.width = `${diamCortePx}px`;
+      slot.style.height = `${diamCortePx}px`;
+      slot.style.left = `${x}px`;
+      slot.style.top = `${y}px`;
+
+      const outer = document.createElement('div');
+      outer.className = 'outer-border';
+      outer.style.background = state.corDobra;
+      slot.appendChild(outer);
+
+      const inner = document.createElement('div');
+      inner.className = 'inner-circle';
+      inner.style.width = `${diamArtePx}px`;
+      inner.style.height = `${diamArtePx}px`;
+      const offset = (diamCortePx - diamArtePx) / 2;
+      inner.style.left = `${offset}px`;
+      inner.style.top = `${offset}px`;
+
+      // Imagem posicionada
+      const img = document.createElement('img');
+      img.src = b.src;
+
+      // Calcular dimensões da imagem dentro do círculo interno
+      const iw = b.imgElement.naturalWidth || 300;
+      const ih = b.imgElement.naturalHeight || 300;
+      const baseScale = Math.max(diamArtePx / iw, diamArtePx / ih);
+      b.baseScale = baseScale;
+
+      const renderW = iw * baseScale * b.zoom;
+      const renderH = ih * baseScale * b.zoom;
+
+      img.style.width = `${renderW}px`;
+      img.style.height = `${renderH}px`;
+      
+      const posX = ((diamArtePx - renderW) / 2) + (b.panX * diamArtePx);
+      const posY = ((diamArtePx - renderH) / 2) + (b.panY * diamArtePx);
+      img.style.left = `${posX}px`;
+      img.style.top = `${posY}px`;
+
+      inner.appendChild(img);
+      slot.appendChild(inner);
+
+      // Linha guia de dobra (25mm)
+      const guide = document.createElement('div');
+      guide.className = state.linhaGuia === 'escura' ? 'guide-line dark' : 'guide-line';
+      inner.appendChild(guide);
+
+      // Número de identificação
+      const badge = document.createElement('div');
+      badge.className = 'badge-index';
+      badge.innerText = index + 1;
+      slot.appendChild(badge);
+
+      // Botão 'X' para remover diretamente no hover
+      const delBtn = document.createElement('div');
+      delBtn.className = 'btn-delete-quick';
+      delBtn.title = 'Remover este botton';
+      delBtn.innerHTML = '&times;';
+      delBtn.onclick = (e) => {
+        e.stopPropagation(); // Impede de abrir o modal de ajuste!
+        state.bottons.splice(index, 1);
+        atualizarGrade();
+      };
+      slot.appendChild(delBtn);
+
+      slot.onclick = () => abrirModalAjuste(index);
+      return slot;
+    }
+
+    function limparTudo() {
+      if (state.bottons.length === 0) return;
+      if (confirm(`Deseja remover todos os ${state.bottons.length} bottons da folha?`)) {
+        state.bottons = [];
+        atualizarGrade();
+      }
+    }
+
+    // Modal de Enquadramento com Pan & Zoom
+    let isDragging = false;
+    let startX = 0, startY = 0;
+
+    function aplicarEstiloLinhaGuia() {
+      const escura = state.linhaGuia === 'escura';
+      modalGuide.classList.toggle('dark', escura);
+
+      const btnHeader = document.getElementById('btnToggleGuia');
+      if (btnHeader) {
+        btnHeader.innerHTML = escura ? '⚫ Linha: Escura' : '⚪ Linha: Clara';
+      }
+
+      const btnModal = document.getElementById('btnToggleGuiaModal');
+      if (btnModal) {
+        btnModal.innerHTML = escura ? '⚫ Escura (trocar para Clara)' : '⚪ Clara (trocar para Escura)';
+      }
+
+      document.querySelectorAll('.button-slot .guide-line').forEach(el => {
+        el.classList.toggle('dark', escura);
+      });
+    }
+
+    function alternarLinhaGuia() {
+      state.linhaGuia = state.linhaGuia === 'clara' ? 'escura' : 'clara';
+      aplicarEstiloLinhaGuia();
+    }
+
+    function abrirModalAjuste(index) {
+      state.editandoIndex = index;
+      const b = state.bottons[index];
+
+      modalImg.src = b.src;
+      zoomSlider.value = b.zoom;
+      zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+
+      // Configura tamanho da guia no modal
+      const ratio = state.diamArteMM / state.diamCorteMM;
+      modalGuide.style.width = `${320 * ratio}px`;
+      modalGuide.style.height = `${320 * ratio}px`;
+      cropViewport.style.background = state.corDobra;
+      aplicarEstiloLinhaGuia();
+
+      atualizarImagemModal();
+      modalBackdrop.classList.add('active');
+    }
+
+    function fecharModal() {
+      modalBackdrop.classList.remove('active');
+      state.editandoIndex = null;
+      atualizarGrade();
+    }
+
+    function atualizarImagemModal() {
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      const iw = b.imgElement.naturalWidth || 300;
+      const ih = b.imgElement.naturalHeight || 300;
+
+      const ratio = state.diamArteMM / state.diamCorteMM;
+      const viewInnerSize = 320 * ratio;
+
+      const baseScale = Math.max(viewInnerSize / iw, viewInnerSize / ih);
+      const renderW = iw * baseScale * b.zoom;
+      const renderH = ih * baseScale * b.zoom;
+
+      modalImg.style.width = `${renderW}px`;
+      modalImg.style.height = `${renderH}px`;
+
+      const posX = ((320 - renderW) / 2) + (b.panX * viewInnerSize);
+      const posY = ((320 - renderH) / 2) + (b.panY * viewInnerSize);
+
+      modalImg.style.left = `${posX}px`;
+      modalImg.style.top = `${posY}px`;
+    }
+
+    // Eventos de arrastar (Pan)
+    cropViewport.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      cropViewport.setPointerCapture(e.pointerId);
+    });
+
+    cropViewport.addEventListener('pointermove', (e) => {
+      if (!isDragging || state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      startX = e.clientX;
+      startY = e.clientY;
+
+      const ratio = state.diamArteMM / state.diamCorteMM;
+      const viewInnerSize = 320 * ratio;
+
+      b.panX += dx / viewInnerSize;
+      b.panY += dy / viewInnerSize;
+      atualizarImagemModal();
+    });
+
+    cropViewport.addEventListener('pointerup', () => { isDragging = false; });
+    cropViewport.addEventListener('pointercancel', () => { isDragging = false; });
+
+    // Zoom via Slider e Scroll do Mouse
+    zoomSlider.addEventListener('input', (e) => {
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      b.zoom = parseFloat(e.target.value);
+      zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+      atualizarImagemModal();
+    });
+
+    cropViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      const delta = e.deltaY < 0 ? 0.05 : -0.05;
+      b.zoom = Math.min(Math.max(0.5, b.zoom + delta), 3.0);
+      zoomSlider.value = b.zoom;
+      zoomVal.innerText = `${Math.round(b.zoom * 100)}%`;
+      atualizarImagemModal();
+    });
+
+    function duplicarBottonAtual() {
+      if (state.editandoIndex === null) return;
+      const b = state.bottons[state.editandoIndex];
+      state.bottons.splice(state.editandoIndex + 1, 0, {
+        id: Date.now() + Math.random(),
+        src: b.src,
+        imgElement: b.imgElement,
+        panX: b.panX,
+        panY: b.panY,
+        zoom: b.zoom
+      });
+      fecharModal();
+    }
+
+    function excluirBottonAtual() {
+      if (state.editandoIndex === null) return;
+      state.bottons.splice(state.editandoIndex, 1);
+      fecharModal();
+    }
+
+    // Gera o documento PDF em 300 DPI em memória para download ou impressão direta
+    async function gerarDocumentoPDF() {
+      const DPI = 300;
+      const MM_TO_PX = DPI / 25.4;
+      const A4_W_PX = Math.round(210.0 * MM_TO_PX);
+      const A4_H_PX = Math.round(297.0 * MM_TO_PX);
+
+      const diamCortePx = Math.round(state.diamCorteMM * MM_TO_PX);
+      const diamArtePx = Math.round(state.diamArteMM * MM_TO_PX);
+
+      const A4_W_MM = 210.0;
+      const A4_H_MM = 297.0;
+      const espacoMinMM = 3.0;
+
+      const cols = Math.floor((A4_W_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const rows = Math.floor((A4_H_MM - espacoMinMM) / (state.diamCorteMM + espacoMinMM));
+      const porPagina = cols * rows;
+
+      const espacoXPx = (A4_W_PX - (cols * diamCortePx)) / (cols + 1);
+      const espacoYPx = (A4_H_PX - (rows * diamCortePx)) / (rows + 1);
+
+      const total = state.bottons.length;
+      const totalPaginas = Math.ceil(total / porPagina);
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      for (let p = 0; p < totalPaginas; p++) {
+        if (p > 0) pdf.addPage('a4', 'portrait');
+
+        const canvas = document.createElement('canvas');
+        canvas.width = A4_W_PX;
+        canvas.height = A4_H_PX;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, A4_W_PX, A4_H_PX);
+
+        const inicio = p * porPagina;
+        const fim = Math.min(inicio + porPagina, total);
+
+        for (let i = inicio; i < fim; i++) {
+          const slotIndex = i - inicio;
+          const r = Math.floor(slotIndex / cols);
+          const c = slotIndex % cols;
+
+          const x = Math.round(espacoXPx + c * (diamCortePx + espacoXPx));
+          const y = Math.round(espacoYPx + r * (diamCortePx + espacoYPx));
+
+          // 1. Círculo externo de dobra
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x + diamCortePx/2, y + diamCortePx/2, diamCortePx/2, 0, Math.PI * 2);
+          ctx.fillStyle = state.corDobra;
+          ctx.fill();
+          ctx.restore();
+
+          // 2. Círculo interno (imagem recortada redonda)
+          const b = state.bottons[i];
+          const offset = (diamCortePx - diamArtePx) / 2;
+          const imgX = x + offset;
+          const imgY = y + offset;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(imgX + diamArtePx/2, imgY + diamArtePx/2, diamArtePx/2, 0, Math.PI * 2);
+          ctx.clip();
+
+          const iw = b.imgElement.naturalWidth || 300;
+          const ih = b.imgElement.naturalHeight || 300;
+          const baseScale = Math.max(diamArtePx / iw, diamArtePx / ih);
+          const renderW = iw * baseScale * b.zoom;
+          const renderH = ih * baseScale * b.zoom;
+
+          const renderX = imgX + ((diamArtePx - renderW) / 2) + (b.panX * diamArtePx);
+          const renderY = imgY + ((diamArtePx - renderH) / 2) + (b.panY * diamArtePx);
+
+          ctx.drawImage(b.imgElement, renderX, renderY, renderW, renderH);
+          ctx.restore();
+
+          // 3. Linha externa de corte
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x + diamCortePx/2, y + diamCortePx/2, diamCortePx/2, 0, Math.PI * 2);
+          ctx.strokeStyle = '#b4b4b4';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+      }
+
+      return pdf;
+    }
+
+    // Salvar o arquivo PDF no computador
+    async function exportarPDF300DPI() {
+      if (state.bottons.length === 0) {
+        alert("Adicione imagens antes de gerar o PDF!");
+        return;
+      }
+      statusBar.innerHTML = '⏳ <strong>Gerando arquivo PDF em 300 DPI...</strong>';
+      const pdf = await gerarDocumentoPDF();
+
+      // Se estiver no aplicativo Desktop nativo, abre diálogo Salvar Como
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.save_pdf) {
+        try {
+          const base64Data = pdf.output('datauristring');
+          const res = await window.pywebview.api.save_pdf(base64Data, `folha_bottons_${state.diamCorteMM}mm.pdf`);
+          if (res && res.success) {
+            statusBar.innerHTML = `✅ <strong>PDF salvo com sucesso em: ${res.path}</strong>`;
+            return;
+          }
+          if (res && res.cancelled) {
+            statusBar.innerHTML = 'Salvamento cancelado.';
+            return;
+          }
+          if (res && res.error) {
+            alert('Erro ao salvar PDF: ' + res.error);
+            statusBar.innerHTML = '⚠️ Não foi possível salvar o PDF.';
+            return;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      pdf.save(`folha_bottons_${state.diamCorteMM}mm.pdf`);
+      statusBar.innerHTML = '✅ <strong>PDF baixado com sucesso em 300 DPI!</strong>';
+    }
+
+    // Abrir a janela de impressão da impressora diretamente do programa
+    async function imprimirDireto() {
+      if (state.bottons.length === 0) {
+        alert("Adicione imagens antes de imprimir!");
+        return;
+      }
+      statusBar.innerHTML = '⏳ <strong>Preparando folha para impressão...</strong>';
+      const pdf = await gerarDocumentoPDF();
+      pdf.autoPrint();
+      const blobUrl = pdf.output('bloburl');
+
+      let printIframe = document.getElementById('printIframe');
+      if (!printIframe) {
+        printIframe = document.createElement('iframe');
+        printIframe.id = 'printIframe';
+        printIframe.style.position = 'fixed';
+        printIframe.style.right = '0';
+        printIframe.style.bottom = '0';
+        printIframe.style.width = '0';
+        printIframe.style.height = '0';
+        printIframe.style.border = '0';
+        document.body.appendChild(printIframe);
+      }
+
+      printIframe.src = blobUrl;
+      printIframe.onload = () => {
+        try {
+          printIframe.contentWindow.focus();
+          printIframe.contentWindow.print();
+          statusBar.innerHTML = '🖨️ <strong>Janela de impressão aberta!</strong>';
+        } catch (e) {
+          try {
+            window.print();
+            statusBar.innerHTML = '🖨️ <strong>Janela de impressão aberta!</strong>';
+          } catch (e2) {
+            window.open(blobUrl, '_blank');
+            statusBar.innerHTML = '🖨️ <strong>Abrindo documento para impressão...</strong>';
+          }
+        }
+      };
+    }
+
+    // Inicialização automática
+    window.addEventListener('pywebviewready', () => {
+      carregarImagensExistentes();
+    });
+
+    window.onload = () => {
+      atualizarGrade();
+      carregarImagensExistentes();
+    };
+  </script>
+</body>
+</html>
